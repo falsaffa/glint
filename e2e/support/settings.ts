@@ -7,6 +7,9 @@ export const bigQueryPort = 1242;
 
 export const glintURL = `http://localhost:${glintPort}`;
 export const providerURL = `http://localhost:${providerPort}`;
+/** For a test that needs a Glint with other settings, beside the one that all the others use. */
+export const otherGlintPorts = { client: 1246, rpc: 1247, mcp: 1248 };
+
 /** The stand-in for Google. Its service account's key is at /key. */
 export const bigQueryURL = `http://localhost:${bigQueryPort}`;
 

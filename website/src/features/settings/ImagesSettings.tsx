@@ -77,7 +77,8 @@ const failures: Record<Exclude<CheckResult, { ok: true }>['failed'], string> = {
  * Images in Settings › Content: whether Glint has a bucket, how many images
  * it holds, and how they travel, with what each way costs. Images go
  * directly between browsers and the bucket only once Check has found that
- * the bucket lets them.
+ * the bucket lets them. Glint's environment can also decide, and then there's
+ * nothing to choose.
  */
 export function ImagesSettings() {
   const [settings, setSettings] = useState<ImageSettings | null>(null);
@@ -156,14 +157,28 @@ export function ImagesSettings() {
   }
 
   const count = Number(settings.count);
+  const usage = (
+    <Text size="sm">
+      {count === 0
+        ? 'There are no images yet.'
+        : `${count === 1 ? '1 image takes' : `${count.toLocaleString()} images take`} ${bytesInWords(Number(settings.bytes))} in the bucket.`}
+    </Text>
+  );
+  if (settings.throughGlintAlways) {
+    return (
+      <Stack>
+        {heading}
+        {usage}
+        <Text size="sm" c="dimmed">
+          Images always travel through Glint here, since GLINT_IMAGES_THROUGH_GLINT is set in its environment.
+        </Text>
+      </Stack>
+    );
+  }
   return (
     <Stack>
       {heading}
-      <Text size="sm">
-        {count === 0
-          ? 'There are no images yet.'
-          : `${count === 1 ? '1 image takes' : `${count.toLocaleString()} images take`} ${bytesInWords(Number(settings.bytes))} in the bucket.`}
-      </Text>
+      {usage}
       {error && <Callout kind="error">{error}</Callout>}
       <Radio.Group
         label="How images travel"

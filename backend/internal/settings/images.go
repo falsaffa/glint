@@ -50,7 +50,9 @@ func (s *Service) imageSettings(ctx context.Context) (*glintv1.ImageSettings, er
 		return out, nil
 	}
 	var err error
-	if out.ThroughGlint, err = s.Store.ImagesThroughGlint(ctx); err != nil {
+	if out.ThroughGlintAlways = s.Images.AlwaysThroughGlint; out.ThroughGlintAlways {
+		out.ThroughGlint = true
+	} else if out.ThroughGlint, err = s.Store.ImagesThroughGlint(ctx); err != nil {
 		return nil, err
 	}
 	if out.Count, out.Bytes, err = s.Images.Usage(ctx); err != nil {
@@ -80,6 +82,9 @@ func (s *Service) UpdateImageSettings(ctx context.Context, req *connect.Request[
 	}
 	if !s.Images.Available() {
 		return nil, auth.Tell(connect.CodeFailedPrecondition, "Glint has no image bucket. Set one in its environment first.")
+	}
+	if s.Images.AlwaysThroughGlint {
+		return nil, auth.Tell(connect.CodeFailedPrecondition, "Images always travel through Glint here, since GLINT_IMAGES_THROUGH_GLINT is set in its environment.")
 	}
 	on := req.Msg.ThroughGlint
 	if err := s.Store.SetImagesThroughGlint(ctx, on); err != nil {

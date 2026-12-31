@@ -62,6 +62,9 @@ type Config struct {
 	LogEmail bool
 	// Images is the image bucket, or nil without one, when documents have no images.
 	Images *images.Config
+	// ImagesThroughGlint has images always travel through Glint, for a bucket
+	// that browsers can't reach. Without it, an Admin chooses.
+	ImagesThroughGlint bool
 }
 
 // Load reads the configuration using getenv, which is os.Getenv outside tests.
@@ -173,6 +176,13 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	if cfg.Images, err = images.LoadConfig(getenv); err != nil {
 		return Config{}, err
+	}
+	switch getenv("GLINT_IMAGES_THROUGH_GLINT") {
+	case "", "false":
+	case "true":
+		cfg.ImagesThroughGlint = true
+	default:
+		return Config{}, errors.New("GLINT_IMAGES_THROUGH_GLINT must be true or false")
 	}
 	return cfg, nil
 }

@@ -21,7 +21,7 @@ Read before starting work:
 | `make sign-in-link email=…` | Print a link that lets a local Admin add a passkey, such as to get back into a Glint set up before passkeys. A new Glint's setup link is printed by `make dev` |
 | `make test` | Run all tests (starts throwaway servers: Postgres on 5433 and 5435, and ClickHouse on 1244 and 1245). `make test-backend` and `make test-website` run half each |
 | `make test-bigquery` | Test against the real BigQuery, with a service account's JSON key in `GLINT_TEST_BIGQUERY_KEY`. Run it after changing `backend/internal/source/bigquery` or how filters read GoogleSQL. It isn't part of `make check` |
-| `make e2e` | Test Glint in a real browser, on ports 1238 to 1242, so it works beside `make dev`. `make e2e-report` shows the results, and `make e2e-ui` runs tests one by one |
+| `make e2e` | Test Glint in a real browser, on ports 1238 to 1242 and 1246 to 1248, so it works beside `make dev`. `make e2e-report` shows the results, and `make e2e-ui` runs tests one by one |
 | `make e2e-speed` | Time moving and resizing charts on the busiest dashboard. Also part of `make e2e` |
 | `make e2e-repeat` | Run each browser test 10 times, to find any that only pass sometimes |
 | `make screenshots` | Check that charts look the same as in their screenshots, in Docker. `make screenshots-report` shows any that differ, and `make screenshots-update` replaces them |
@@ -48,6 +48,7 @@ Read before starting work:
 - `website/`: React app, organized by feature in `src/features/`. The chart engine is in `src/charts/`. `src/mcp/` is the page that shows a chart in an AI app, built on its own to `dist/mcp/chart.html`.
 - `analysis/`: the math behind Analyze, in Rust. `make generate` tests and compiles it in Docker to one WebAssembly file, which the server (`backend/internal/analysis`) and the website (`website/src/charts/analyze`) both run.
 - `e2e/`: tests in a real browser. `journeys/` has one file per area, `security/` checks what only a browser can, `visual/` has a screenshot of each kind of chart, `speed/` times a busy dashboard, `answers/` measures how much context helps, and `support/` starts Glint and holds the shared checks.
+- `self-host/`: how people run Glint themselves with only Docker, either with its own Postgres and image bucket or alone with theirs. A new setting they need goes in its `glint.env.example`.
 - `schemas/`: the published JSON Schema for chart configs. Generated; don't edit.
 
 ## Ports

@@ -2,6 +2,7 @@ package database_test
 
 import (
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"testing/fstest"
@@ -36,6 +37,23 @@ func TestMigrateTwiceMakesNoFurtherChanges(t *testing.T) {
 	}
 	if second != 0 {
 		t.Fatalf("expected no migrations on the second run, got %d", second)
+	}
+}
+
+// Rather than stop partway through the migrations, with some of them applied.
+func TestMigrateRefusesAnOldPostgres(t *testing.T) {
+	pool, err := database.Open(t.Context(), testdb.NewSource(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	if _, err := database.Migrate(t.Context(), pool, migrations.FS); err == nil || !strings.Contains(err.Error(), "Postgres 10, and Glint needs Postgres 15 or newer") {
+		t.Fatalf("got %v", err)
+	}
+	var tables int
+	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'").Scan(&tables); err != nil || tables != 0 {
+		t.Fatalf("it made %d tables: %v", tables, err)
 	}
 }
 

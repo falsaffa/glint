@@ -2,7 +2,11 @@
 
 AI-first analytics for small and medium businesses.
 
-## Run it locally
+## Host it yourself
+
+You need only Docker. Glint comes with its own database and image storage, or runs alone with yours. [Host Glint yourself](self-host/README.md) has the steps for both, and for backing up and upgrading.
+
+## Develop it
 
 You need Go, Node, and Docker.
 

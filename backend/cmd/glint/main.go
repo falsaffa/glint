@@ -217,6 +217,9 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if cfg.ImagesThroughGlint {
+		pictures.SendAlwaysThroughGlint()
+	}
 	admin.Images = pictures
 	background.Go(func() { pictures.KeepClean(syncCtx) })
 	folderStore, chartStore := folders.NewStore(pool), charts.NewStore(pool, auditWriter)
@@ -274,7 +277,8 @@ func run(ctx context.Context) error {
 	}
 	if cfg.WebDir != "" {
 		imageOrigin := ""
-		if pictures.Available() {
+		// Browsers never go to a bucket whose images always travel through Glint.
+		if pictures.Available() && !pictures.AlwaysThroughGlint {
 			imageOrigin = pictures.Bucket.Origin()
 		}
 		site := secure(server.WithWebsite(api, mcp, os.DirFS(cfg.WebDir), imageOrigin), cfg.BaseURL)

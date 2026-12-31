@@ -524,9 +524,12 @@ type ImageSettings struct {
 	// https://images.example.com, for the rule it needs to accept uploads.
 	BucketOrigin string `protobuf:"bytes,5,opt,name=bucket_origin,json=bucketOrigin,proto3" json:"bucket_origin,omitempty"`
 	// Glint's own address, which that rule allows.
-	GlintOrigin   string `protobuf:"bytes,6,opt,name=glint_origin,json=glintOrigin,proto3" json:"glint_origin,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	GlintOrigin string `protobuf:"bytes,6,opt,name=glint_origin,json=glintOrigin,proto3" json:"glint_origin,omitempty"`
+	// Whether images always go through Glint, since its environment says so.
+	// There's then nothing to choose.
+	ThroughGlintAlways bool `protobuf:"varint,7,opt,name=through_glint_always,json=throughGlintAlways,proto3" json:"through_glint_always,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ImageSettings) Reset() {
@@ -599,6 +602,13 @@ func (x *ImageSettings) GetGlintOrigin() string {
 		return x.GlintOrigin
 	}
 	return ""
+}
+
+func (x *ImageSettings) GetThroughGlintAlways() bool {
+	if x != nil {
+		return x.ThroughGlintAlways
+	}
+	return false
 }
 
 type GetImageSettingsRequest struct {
@@ -3136,14 +3146,15 @@ const file_glint_v1_settings_proto_rawDesc = "" +
 	"\x17UpdateAiSettingsRequest\x120\n" +
 	"\bsettings\x18\x01 \x01(\v2\x14.glint.v1.AiSettingsR\bsettings\"L\n" +
 	"\x18UpdateAiSettingsResponse\x120\n" +
-	"\bsettings\x18\x01 \x01(\v2\x14.glint.v1.AiSettingsR\bsettings\"\xc6\x01\n" +
+	"\bsettings\x18\x01 \x01(\v2\x14.glint.v1.AiSettingsR\bsettings\"\xf8\x01\n" +
 	"\rImageSettings\x12\x1c\n" +
 	"\tavailable\x18\x01 \x01(\bR\tavailable\x12#\n" +
 	"\rthrough_glint\x18\x02 \x01(\bR\fthroughGlint\x12\x14\n" +
 	"\x05count\x18\x03 \x01(\x03R\x05count\x12\x14\n" +
 	"\x05bytes\x18\x04 \x01(\x03R\x05bytes\x12#\n" +
 	"\rbucket_origin\x18\x05 \x01(\tR\fbucketOrigin\x12!\n" +
-	"\fglint_origin\x18\x06 \x01(\tR\vglintOrigin\"\x19\n" +
+	"\fglint_origin\x18\x06 \x01(\tR\vglintOrigin\x120\n" +
+	"\x14through_glint_always\x18\a \x01(\bR\x12throughGlintAlways\"\x19\n" +
 	"\x17GetImageSettingsRequest\"O\n" +
 	"\x18GetImageSettingsResponse\x123\n" +
 	"\bsettings\x18\x01 \x01(\v2\x17.glint.v1.ImageSettingsR\bsettings\"A\n" +

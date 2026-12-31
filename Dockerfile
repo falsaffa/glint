@@ -10,7 +10,9 @@ WORKDIR /src
 COPY backend/go.mod backend/go.sum ./
 RUN go mod download
 COPY backend/ ./
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /glint ./cmd/glint
+# Compiling the BigQuery SQL parser takes over 6 GB of memory by default. This
+# lowers it to under 5, and changes only how long it takes.
+RUN GOGC=25 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /glint ./cmd/glint
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=backend /glint /glint
