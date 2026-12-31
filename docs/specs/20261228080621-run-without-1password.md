@@ -292,7 +292,7 @@ To try it again beside `make dev`, on a computer with little memory:
 
 ### Found along the way
 
-Neither is part of this, and each needs a branch of its own:
+Neither is part of this, and each needs a branch of its own. The first is fixed:
 
 - **"Last 3 months" can start a day late at the end of a month.** `resolve` in `backend/internal/filters/apply.go` counts back from now with Go's `AddDate`, which turns September 31 into October 1. Postgres and ClickHouse use September 30. It happens when the month it lands in is shorter, and `TestClickHouseGivesTheSameRows` fails on those days, as on December 31. It affects months, quarters, and years (from February 29). The other uses of `AddDate` there count days, or from the first of a month, so they're right.
 - **A browser test sometimes fails:** "an admin adds an identity provider…" in `e2e/journeys/identity-providers.spec.ts`. It turns a provider off and waits for its row to say "Off", but the row's SCIM column says that already, so it can open the sign-in page too soon. Waiting for the message "Second SSO is off." would fix it. Changing a test needs asking first.

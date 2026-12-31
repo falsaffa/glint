@@ -115,9 +115,12 @@ func TestOnlySoManyClickHouseQueriesRunAtOnce(t *testing.T) {
 	}
 	done := make(chan struct{})
 	go func() { asking.Wait(); close(done) }()
+	// ClickHouse still lists a query for a moment after answering it, when Glint
+	// has rightly started the next. One that hasn't had time to sleep is running.
+	running := "SELECT count() FROM system.processes WHERE user = '" + f.input.Username + "' AND query LIKE 'SELECT sleep%' AND elapsed < 0.3"
 	most := 0
 	for ended := false; !ended; {
-		n, _ := strconv.Atoi(db.Ask(t, "SELECT count() FROM system.processes WHERE user = '"+f.input.Username+"'"))
+		n, _ := strconv.Atoi(db.Ask(t, running))
 		most = max(most, n)
 		select {
 		case <-done:

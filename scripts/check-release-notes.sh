@@ -47,17 +47,10 @@ for file in "$pending"/*; do
 done
 
 if [[ "${1:-}" == branch ]]; then
-  # The last commit shared with main, here or on GitHub, whichever is newer.
-  mains=()
-  for ref in main origin/main; do
-    if git rev-parse --verify --quiet "$ref^{commit}" >/dev/null; then mains+=("$ref"); fi
-  done
-  if [[ ${#mains[@]} -gt 0 ]]; then
-    base="$(git merge-base HEAD "${mains[@]}")"
-    changed="$(git diff --no-renames --name-only "$base"; git ls-files --others --exclude-standard)"
-    if [[ -n "$changed" ]] && ! grep -qE '^docs/releases/(pending/20[^/]*|[0-9]+\.[0-9]+\.[0-9]+)\.md$' <<<"$changed"; then
-      fail "This branch has no release note. Add one with make release-note name=saved-views, or update the pending one it continues. If nobody would notice the change, its kind is internal."
-    fi
+  # It exits with 3 where there's no main to compare with.
+  changed="$(./scripts/changed-files.sh)" || { code=$?; [[ $code == 3 ]] || exit "$code"; }
+  if [[ -n "$changed" ]] && ! grep -qE '^docs/releases/(pending/20[^/]*|[0-9]+\.[0-9]+\.[0-9]+)\.md$' <<<"$changed"; then
+    fail "This branch has no release note. Add one with make release-note name=saved-views, or update the pending one it continues. If nobody would notice the change, its kind is internal."
   fi
 fi
 

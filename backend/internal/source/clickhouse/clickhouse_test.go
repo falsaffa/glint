@@ -263,6 +263,17 @@ func TestOtherServersAreExplained(t *testing.T) {
 	}
 }
 
+// A server that hangs up on a new connection is told apart by when it does: Go
+// says EOF if the request was sent, and that the server closed an idle
+// connection if it wasn't. "One that hangs up" above gets either, by chance.
+func TestHangingUpBeforeTheRequestIsExplained(t *testing.T) {
+	cfg := at(t, "http://127.0.0.1:1")
+	err := &url.Error{Op: "Post", URL: "http://127.0.0.1:1/", Err: errors.New("http: server closed idle connection")}
+	if got := said(cfg.explain(t.Context(), err)); got != wrongPort {
+		t.Errorf("got %s", got)
+	}
+}
+
 func TestAFullServerIsTriedAgain(t *testing.T) {
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("X-ClickHouse-Exception-Code", "202")
