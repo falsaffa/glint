@@ -262,7 +262,10 @@ func (cfg Config) explain(ctx context.Context, err error) error {
 	case strings.Contains(text, "tls: "), strings.Contains(text, "TLS handshake"):
 		return say("SSL failed: Glint and the server couldn't agree on a secure connection.")
 	// A port with SSL hangs up on a request without it, or answers in bytes.
-	case errors.Is(err, errNotClickHouse), errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF), errors.As(err, &op), strings.Contains(text, "malformed HTTP"):
+	// Go says a server closed an idle connection when it hung up on a new one
+	// before the request was sent: it tries a reused one again by itself.
+	case errors.Is(err, errNotClickHouse), errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF), errors.As(err, &op), strings.Contains(text, "malformed HTTP"),
+		strings.Contains(text, "server closed idle connection"):
 		return say("This isn't ClickHouse's HTTP port. It's usually 8443, or 8123 without SSL.")
 	}
 	return err
