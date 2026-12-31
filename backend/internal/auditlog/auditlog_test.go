@@ -276,8 +276,17 @@ func TestCleaningWhileRecording(t *testing.T) {
 				if err := f.log.Flush(t.Context()); err != nil {
 					t.Error(err)
 				}
-				if _, err := f.pool.Exec(t.Context(), `UPDATE audit_events SET created_at = now() - interval '1 year'`); err != nil {
+				// One row at a time: statements that each lock many rows can
+				// deadlock, with one another and with Clean.
+				rows, _ := f.pool.Query(t.Context(), `SELECT id FROM audit_events WHERE created_at > now() - interval '1 day'`)
+				ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+				if err != nil {
 					t.Error(err)
+				}
+				for _, id := range ids {
+					if _, err := f.pool.Exec(t.Context(), `UPDATE audit_events SET created_at = now() - interval '1 year' WHERE id = $1`, id); err != nil {
+						t.Error(err)
+					}
 				}
 			}
 		})
