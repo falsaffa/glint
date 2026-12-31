@@ -1,6 +1,6 @@
 # Pull requests and releases
 
-Status: Approved. Steps 1 and 2 are built. Step 2 hasn't run on GitHub yet
+Status: Approved. Steps 1 to 3 are built
 
 ## Goal
 
@@ -29,7 +29,7 @@ Status: Approved. Steps 1 and 2 are built. Step 2 hasn't run on GitHub yet
 
 ### Checks on pull requests
 
-- Opening a pull request, or pushing to its branch, runs `make check` on GitHub, as it runs locally: the release note, lint, the Go and website tests, the browser tests, and the screenshots.
+- Opening a pull request, or pushing to its branch, runs `make check`'s checks on GitHub: the release note, lint, the Go and website tests, the browser tests, and the screenshots. Those that its changes can't affect are skipped, and the rest run at the same time.
 - A pull request can't be merged until it passes. A newer push to the same pull request stops the run before it.
 - When it fails, the browser tests' report and the screenshots that differ can be downloaded from the run.
 - It needs no secrets, so a pull request from someone else's copy of the repository runs it too, and can read nothing.
@@ -64,16 +64,49 @@ Status: Approved. Steps 1 and 2 are built. Step 2 hasn't run on GitHub yet
 
 ### The check workflow
 
-`.github/workflows/check.yml` runs on `pull_request`, for any base branch, so a pull request that builds on another is checked too. Its one job, `make check`:
+`.github/workflows/check.yml` runs on `pull_request`, for any base branch, so a pull request that builds on another is checked too. `make check` runs the same checks locally.
 
-1. Checks out the pull request with its whole history, and makes `main` a local branch, since the release note and browser test checks compare with it.
-2. Sets up Go from `backend/go.mod`, and Node 26, with their downloads cached between runs.
-3. Runs `make install`, then installs the system libraries Chromium needs on Linux.
-4. Runs `make check`.
+**Only what a branch needs.** `scripts/needed-checks.sh` chooses, from the files that differ from where the branch left `main`:
 
-- **It runs on `ubuntu-24.04-arm`.** The screenshots were made in Playwright's Docker image on arm64, and the same image on amd64 may draw text a pixel differently. GitHub's arm64 runners have 4 processors and 16 GB of memory, which holds the tests' databases, about 3 GB, beside the tests.
-- **It may take up to an hour,** and is stopped after that. Locally, with 15 processors, `make check` takes about 6 minutes.
+| Changed | Backend | Website | Browser | Screenshots |
+|---|---|---|---|---|
+| `backend/` | Yes | | Yes | |
+| Only Go tests, or their `testdata` | Yes | | | |
+| `website/` | | Yes | Yes | Yes |
+| Only the website's tests | | Yes | | |
+| `e2e/` | | | Yes | Yes |
+| `compose.yaml` | Yes | | Yes | |
+| Docs, `self-host/`, and the `Dockerfile`, which no check reads | | | | |
+| A version's notes, such as `docs/releases/0.2.0.md` | Yes | Yes | Yes | Yes |
+| Anything else, such as `proto/`, `schemas/`, the `Makefile`, or a new folder | Yes | Yes | Yes | Yes |
+
+- **A few files count for more,** since another part's tests read them, such as the compiled analysis. They're in the script.
+- **A file that the script doesn't know needs every check,** so forgetting one is only slow.
+- **A release gets every check,** which catches anything that was wrongly left out on the way.
+- **A stacked pull request is compared with `main` too,** not with its base, so it repeats its base's checks. That's slower, and never misses one.
+- **The release note, the names of specs, the compiled analysis, and the list of changed browser tests** are always checked. They take seconds.
+
+**At the same time.** Each of these is a job on a computer of its own:
+
+| Job | Runs | Waits for |
+|---|---|---|
+| Plan | `needed-checks.sh` and `make check-repo` | |
+| Lint backend | `make lint-backend` | Plan |
+| Test backend, in 3 shares | `make test-backend shard=1/3` | Plan |
+| Lint website, Test website | `make lint-website`, `make test-website` | Plan |
+| Build | The server and the website, once for the jobs below | Plan |
+| Browser tests, in 2 shares | `make e2e-run` | Build |
+| Speed tests | `make e2e-run`, by itself, since other tests would slow down what it times | Build |
+| Screenshots | `make screenshots-run` | Build |
+| make check | Fails if any of the others did | All |
+
+- **`make check` is the only job that the ruleset requires,** since which others run differs. A check that wasn't needed is skipped, and passes.
+- **The backend's and website's test jobs check out only the files their tests may read.** A test that starts to read another folder fails there until that folder is in both the workflow and `needed-checks.sh`. Otherwise, a change to that folder could break the test without running it.
+- **They run on `ubuntu-24.04-arm`.** The screenshots were made in Playwright's Docker image on arm64, and the same image on amd64 may draw text a pixel differently. GitHub's arm64 runners have 4 processors and 16 GB of memory, which holds the tests' databases, about 3 GB, beside the tests.
+- **What Go compiled is kept between runs of the same pull request,** even after a failure. Go also skips a package's tests if they passed before with the same code and files. A pull request's first run starts with nothing, since GitHub shares caches between pull requests only from `main`, where nothing runs.
 - **Its token can only read** the repository.
+
+**Locally,** `make check` shares one computer, so it has three steps. First the website's tests, whose time limits a busy computer would break. Then the lint, the Go tests, and the screenshots at once. Then the browser tests by themselves, which end with the speed tests. If a check fails, those beside it finish first, so their problems show too. `make check-all` runs every check.
 
 ### The release workflow
 
@@ -115,6 +148,9 @@ Pull requests:
 Checks on pull requests:
 
 - [ ] A pull request runs `make check`, and can't be merged while it fails or runs.
+- [ ] A pull request that changes only docs runs no tests, and passes. One that changes only Go tests runs only the backend's checks.
+- [ ] A pull request with a version's notes runs every check.
+- [ ] A Go or website test that reads a folder it isn't listed as reading fails.
 - [ ] A pull request without a release note fails, and so does one with a skipped browser test.
 - [ ] A failed run has the browser tests' report, and any screenshots that differ.
 - [ ] A push to a pull request's branch stops the run that was going.
@@ -132,8 +168,9 @@ Releases:
 
 1. **Pull requests,** on the branch `pull-requests-and-releases`, with an `internal` release note: this spec, the rule in `CLAUDE.md`, `.github/CODEOWNERS`, and releases made through a pull request in `docs/releases/README.md`. The owner adds the ruleset and the settings.
 2. **Checks on pull requests,** on the branch `ci`, with an `internal` release note: the check workflow, and `CLAUDE.md` saying so. The owner then makes the ruleset require it.
-3. **The release workflow,** on the branch `release-workflow`, with an `added` release note: the workflow, the tag ruleset, `make release` printing what to do next, and `docs/releases/README.md`.
-4. **Self-hosting from the published image,** on the branch `self-host-image`, once 0.1.0 is released.
+3. **Faster checks,** on the branch `faster-checks`, with an `internal` release note: only the checks that are needed, at the same time.
+4. **The release workflow,** on the branch `release-workflow`, with an `added` release note: the workflow, the tag ruleset, `make release` printing what to do next, and `docs/releases/README.md`.
+5. **Self-hosting from the published image,** on the branch `self-host-image`, once 0.1.0 is released.
 
 ## Decisions
 
@@ -143,6 +180,7 @@ Made on December 31, 2026:
 - **Branches reach `main` only through pull requests,** which need the owner's approval.
 - **Only collaborators open pull requests.** Anyone can open an issue, or fork Glint.
 - **GitHub runs `make check` on every pull request,** and it has to pass.
+- **Only the checks that a branch's changes need run,** at the same time, on GitHub and locally.
 
 ## Decisions to Confirm
 

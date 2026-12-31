@@ -589,22 +589,22 @@ func (r Relative) resolve(now time.Time, loc *time.Location) (*end, *end, error)
 		if r.Count < 1 || r.Count > 10000 {
 			return nil, nil, failf("Choose a number of %ss between 1 and 10,000.", r.Unit)
 		}
-		years, months, days := 0, 0, 0
+		var from time.Time
 		switch r.Unit {
 		case Day:
-			days = -r.Count
+			from = now.AddDate(0, 0, -r.Count)
 		case Week:
-			days = -7 * r.Count
+			from = now.AddDate(0, 0, -7*r.Count)
 		case Month:
-			months = -r.Count
+			from = monthsBefore(now, r.Count)
 		case Quarter:
-			months = -3 * r.Count
+			from = monthsBefore(now, 3*r.Count)
 		case Year:
-			years = -r.Count
+			from = monthsBefore(now, 12*r.Count)
 		default:
 			return nil, nil, failf("Choose a unit of time.")
 		}
-		return &end{param: Param{kind: moment, t: now.AddDate(years, months, days)}, inclusive: true}, nil, nil
+		return &end{param: Param{kind: moment, t: from}, inclusive: true}, nil, nil
 	}
 
 	// The current unit starts on this day.
@@ -639,6 +639,17 @@ func (r Relative) resolve(now time.Time, loc *time.Location) (*end, *end, error)
 	}
 	return &end{param: Param{kind: date, t: start}, inclusive: true},
 		&end{param: Param{kind: date, t: next(start, 1)}, inclusive: false}, nil
+}
+
+// monthsBefore is the same day and time n months before t. In a month without
+// that day, it's the last one, as in databases: 3 months before December 31 is
+// September 30, where AddDate gives October 1.
+func monthsBefore(t time.Time, n int) time.Time {
+	y, m, d := t.Date()
+	month := time.Month(int(m) - n)
+	// Day 0 of a month is the last day of the one before.
+	last := time.Date(y, month+1, 0, 0, 0, 0, 0, time.UTC).Day()
+	return time.Date(y, month, min(d, last), t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), t.Location())
 }
 
 // parseParam reads a bound as the API gives it: 2026-01-01,

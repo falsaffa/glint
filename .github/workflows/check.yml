@@ -1,5 +1,6 @@
-# Runs make check on every pull request, as it runs locally. A pull request
-# can't be merged until this passes. See
+# Runs the checks that a pull request needs, as `make check` does locally, each
+# on a computer of its own. A pull request can't be merged until the last job
+# here, make check, passes. See
 # docs/specs/20261231092634-pull-requests-and-releases.md.
 name: Check
 
@@ -14,15 +15,20 @@ concurrency:
   group: check-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+# Every job runs on arm64. The screenshots were made in Playwright's Docker image
+# on arm64, and the same image on amd64 may draw text a pixel differently.
 jobs:
-  check:
-    name: make check
-    # The screenshots were made in Playwright's Docker image on arm64, and the
-    # same image on amd64 may draw text a pixel differently.
+  plan:
+    name: Plan
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.needed.outputs.backend }}
+      website: ${{ steps.needed.outputs.website }}
+      browser: ${{ steps.needed.outputs.browser }}
+      screenshots: ${{ steps.needed.outputs.screenshots }}
     steps:
-      # The whole history, since the checks compare the branch with main.
+      # The whole history, since these compare the branch with main.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -30,10 +36,145 @@ jobs:
       - name: Make main a local branch
         run: git branch --force main origin/main
 
+      - name: Choose the checks that the changed files need
+        id: needed
+        run: ./scripts/needed-checks.sh | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+
+      - run: make check-repo
+
+  lint-backend:
+    name: Lint backend
+    needs: plan
+    if: needs.plan.outputs.backend == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
+          # Each job compiles differently, so each keeps a cache of its own.
+          cache: false
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cache
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-lint-${{ hashFiles('backend/go.sum') }}-${{ hashFiles('backend/**') }}
+          restore-keys: go-lint-${{ hashFiles('backend/go.sum') }}-
+
+      - run: make lint-backend
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !cancelled() && steps.cache.outputs.cache-hit != 'true' }}
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+  test-backend:
+    name: Test backend (${{ matrix.shard }}/3)
+    needs: plan
+    if: needs.plan.outputs.backend == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      # Only what the Go tests read, so that one which starts to read more fails
+      # here until scripts/needed-checks.sh and this list both have it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /Makefile
+            /compose.yaml
+            /scripts/
+            /backend/
+            /analysis/
+            /schemas/
+            /website/src/charts/upgrade.ts
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+
+      # Go also keeps which tests passed here, and doesn't repeat those whose code
+      # and files are the same. It can't tell that a database's version changed,
+      # so compose.yaml is in the key.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cache
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-test-${{ matrix.shard }}-${{ hashFiles('backend/go.sum', 'compose.yaml') }}-${{ hashFiles('backend/**') }}
+          restore-keys: go-test-${{ matrix.shard }}-${{ hashFiles('backend/go.sum', 'compose.yaml') }}-
+
+      - run: make test-backend shard=${{ matrix.shard }}/3
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !cancelled() && steps.cache.outputs.cache-hit != 'true' }}
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+  website:
+    name: ${{ matrix.name }}
+    needs: plan
+    if: needs.plan.outputs.website == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Lint website, target: lint-website }
+          - { name: Test website, target: test-website }
+    steps:
+      # Only what the website's tests read, for the same reason as the backend's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /Makefile
+            /website/
+            /schemas/
+            /backend/internal/analysis/
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+
+      - run: npm --prefix website ci
+
+      - run: make ${{ matrix.target }}
+
+  # Once, for all of the jobs below.
+  build:
+    name: Build
+    needs: plan
+    if: needs.plan.outputs.browser == 'true' || needs.plan.outputs.screenshots == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -43,22 +184,134 @@ jobs:
             website/package-lock.json
             e2e/package-lock.json
 
-      - run: make install
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cache
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-build-${{ hashFiles('backend/go.sum') }}-${{ hashFiles('backend/**') }}
+          restore-keys: go-build-${{ hashFiles('backend/go.sum') }}-
 
-      - name: Install what Chromium needs on Linux
-        run: cd e2e && npx playwright install-deps chromium
+      - run: npm --prefix website ci && npm --prefix e2e ci
 
-      - run: make check
+      - run: make -j3 lint-e2e e2e-server e2e-website
 
-      - name: Keep the reports of what failed
+      # In one file, since an artifact forgets which files can be run.
+      - run: tar -czf built.tar.gz backend/bin website/dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: built
+          path: built.tar.gz
+          compression-level: 0
+          retention-days: 1
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !cancelled() && steps.cache.outputs.cache-hit != 'true' }}
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+  browser:
+    name: ${{ matrix.name }}
+    needs: [plan, build]
+    if: needs.plan.outputs.browser == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Browser tests (1/2), report: browser-1, only: --project browser --project images --shard 1/2 }
+          - { name: Browser tests (2/2), report: browser-2, only: --project browser --project images --shard 2/2 }
+          # By itself, since other tests would slow down what it times.
+          - { name: Speed tests, report: speed, only: --project speed --no-deps }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: built
+
+      - run: tar -xzf built.tar.gz
+
+      - run: npm --prefix e2e ci
+
+      # The databases start while Chromium and what it needs are installed.
+      - run: make -j2 test-databases e2e-browser
+
+      - run: make e2e-run only="${{ matrix.only }}"
+
+      - name: Keep the report of what failed
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: reports
+          name: report-${{ matrix.report }}
           path: |
             e2e/report/
             e2e/results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  screenshots:
+    name: Screenshots
+    needs: [plan, build]
+    if: needs.plan.outputs.screenshots == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: built
+
+      - run: tar -xzf built.tar.gz
+
+      - run: npm --prefix e2e ci
+
+      - run: make screenshots-run
+
+      - name: Keep the screenshots that differ
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report-screenshots
+          path: |
             e2e/visual/report/
             e2e/visual/results/
           if-no-files-found: ignore
           retention-days: 14
+
+  # The one job that a pull request needs to pass, since which others run differs.
+  # A check that wasn't needed is skipped, which is fine. One that didn't run
+  # because another failed isn't, and that other one fails this.
+  check:
+    name: make check
+    needs: [plan, lint-backend, test-backend, website, build, browser, screenshots]
+    if: always()
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - name: See how each check went
+        env:
+          results: ${{ toJSON(needs) }}
+          passed: ${{ needs.plan.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$results"
+          [[ "$passed" == true ]]

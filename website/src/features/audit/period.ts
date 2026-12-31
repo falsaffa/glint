@@ -11,6 +11,18 @@ const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
 /** A date is its first moment here, where JavaScript would take it as UTC's. */
 const start = ({ value }: Bound) => new Date(isDate(value) ? `${value}T00:00:00` : value);
 
+/**
+ * Moves a date by months, keeping its day and time. In a month without that
+ * day, it's the last one, as in filters: 3 months before December 31 is
+ * September 30, where setMonth alone gives October 1.
+ */
+function addMonths(date: Date, count: number) {
+  const month = date.getMonth() + count;
+  // Day 0 of a month is the last day of the one before.
+  const last = new Date(date.getFullYear(), month + 1, 0).getDate();
+  date.setMonth(month, Math.min(date.getDate(), last));
+}
+
 function add(to: Date, count: number, unit: Unit) {
   const date = new Date(to);
   switch (unit) {
@@ -21,13 +33,13 @@ function add(to: Date, count: number, unit: Unit) {
       date.setDate(date.getDate() + 7 * count);
       break;
     case 'month':
-      date.setMonth(date.getMonth() + count);
+      addMonths(date, count);
       break;
     case 'quarter':
-      date.setMonth(date.getMonth() + 3 * count);
+      addMonths(date, 3 * count);
       break;
     case 'year':
-      date.setFullYear(date.getFullYear() + count);
+      addMonths(date, 12 * count);
       break;
   }
   return date;

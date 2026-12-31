@@ -46,6 +46,20 @@ test('periods are worked out in the time zone of whoever is looking', () => {
   }
 });
 
+test('counting back to a month too short to have today gives its last day', () => {
+  for (const [now, period, from] of [
+    [new Date(2026, 11, 31, 14, 30), 'last-3-month', new Date(2026, 8, 30, 14, 30)],
+    [new Date(2026, 11, 31, 14, 30), 'last-1-quarter', new Date(2026, 8, 30, 14, 30)],
+    [new Date(2026, 11, 31, 14, 30), 'last-2-month', new Date(2026, 9, 31, 14, 30)],
+    [new Date(2026, 11, 31, 14, 30), 'last-15-month', new Date(2025, 8, 30, 14, 30)],
+    [new Date(2028, 2, 31, 14, 30), 'last-1-month', new Date(2028, 1, 29, 14, 30)],
+    [new Date(2028, 1, 29, 14, 30), 'last-1-year', new Date(2027, 1, 28, 14, 30)],
+    [new Date(2028, 1, 29, 14, 30), 'last-4-year', new Date(2024, 1, 29, 14, 30)],
+  ] as const) {
+    expect(momentsOf(decodeTime(period)!, now), `${period} on ${now.toDateString()}`).toEqual({ from, to: null });
+  }
+});
+
 const noon = new Date(2026, 11, 25, 12).getTime();
 let id = 1000;
 /** Newest first, so each has a lower ID than the one before. */
