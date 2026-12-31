@@ -1,6 +1,6 @@
 # Pull requests and releases
 
-Status: Approved. Step 1 is built
+Status: Approved. Steps 1 and 2 are built. Step 2 hasn't run on GitHub yet
 
 ## Goal
 

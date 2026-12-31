@@ -26,7 +26,7 @@ Read before starting work:
 | `make e2e-repeat` | Run each browser test 10 times, to find any that only pass sometimes |
 | `make screenshots` | Check that charts look the same as in their screenshots, in Docker. `make screenshots-report` shows any that differ, and `make screenshots-update` replaces them |
 | `make scan` | Look for vulnerable dependencies and committed secrets. Needs the internet. Run it before a release |
-| `make check` | Check that the branch has a release note, then run `make lint`, `make test`, `make e2e`, and `make screenshots` |
+| `make check` | Check that the branch has a release note, then run `make lint`, `make test`, `make e2e`, and `make screenshots`. GitHub runs it on every pull request |
 | `make lint` | Formatting, types, and static checks |
 | `make generate` | Regenerate code and MCP tools after changing `proto/`, the chart config, or `analysis/` |
 | `make analysis-accuracy` | Measure how often Analyze's range holds the next value, on made-up charts |
@@ -86,7 +86,7 @@ Read before starting work:
 - The website loads nothing from other addresses, and its Content-Security-Policy (`backend/internal/server/headers.go`) enforces that. Don't loosen it to make something work without asking.
 - Developing Glint needs no secret from anyone. `dev.env` holds only made-up values for services on the computer itself. The local encryption key is made on the first `make dev` and kept outside the repo. Any other secret comes from the environment of whoever runs the command. Never commit one.
 - Every branch adds a release note, made with `make release-note`, or updates the pending one it continues. It says what's different for the people who use or run Glint, and is written for the public: no customers, people, or internal addresses. Changes they wouldn't notice are `internal`. See `docs/releases/README.md`.
-- Each build step gets its own branch, which reaches `main` only through a pull request on GitHub: never commit, merge, or push to `main` directly. `make check` must pass before the pull request is opened. A branch that builds on another has that branch as its base. The description says what changed and why, that `make check` passed, and any end-to-end test changed or removed, and why. Claude opens pull requests through GitHub's API, with the sign-in `git push` uses, never printing its token, and never merges one: the owner does, on GitHub, with a merge commit, after approving anyone else's. Everything runs locally: there's no CI, so don't add any without being asked. See [Pull requests and releases](docs/specs/20261231092634-pull-requests-and-releases.md).
+- Each build step gets its own branch, which reaches `main` only through a pull request on GitHub: never commit, merge, or push to `main` directly. `make check` must pass before the pull request is opened. A branch that builds on another has that branch as its base. The description says what changed and why, that `make check` passed, and any end-to-end test changed or removed, and why. Claude opens pull requests through GitHub's API, with the sign-in `git push` uses, never printing its token, and never merges one: the owner does, on GitHub, with a merge commit, after approving anyone else's. GitHub runs `make check` on every pull request too (`.github/workflows/check.yml`), and it must pass before merging. Don't add other CI without being asked. See [Pull requests and releases](docs/specs/20261231092634-pull-requests-and-releases.md).
 
 ## End-to-end tests
 
