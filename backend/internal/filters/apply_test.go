@@ -160,6 +160,47 @@ func TestPeriodsAreWorkedOutWhenTheyRun(t *testing.T) {
 	}
 }
 
+// A month can be too short to have today's day. Counting back to it gives its
+// last day, as databases do, and never a day in the month after it.
+func TestCountingBackToAShorterMonth(t *testing.T) {
+	tests := []struct {
+		today string
+		count int
+		unit  Unit
+		want  string
+	}{
+		{"2026-12-31", 3, Month, "2026-09-30"},
+		{"2026-12-31", 1, Quarter, "2026-09-30"},
+		{"2026-12-31", 2, Month, "2026-10-31"},
+		{"2026-12-31", 10, Month, "2026-02-28"},
+		{"2026-12-31", 15, Month, "2025-09-30"},
+		{"2026-03-29", 1, Month, "2026-02-28"},
+		{"2028-03-31", 1, Month, "2028-02-29"},
+		{"2028-02-29", 1, Year, "2027-02-28"},
+		{"2028-02-29", 4, Year, "2024-02-29"},
+		// The clocks changed in between, and the time of day stays.
+		{"2026-01-31", 3, Month, "2025-10-31"},
+		{"2026-02-28", 1, Month, "2026-01-28"},
+	}
+	for _, tt := range tests {
+		today, err := time.ParseInLocation(time.DateOnly, tt.today, newYork)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// 23:30 here is already the next day in UTC.
+		from, _, err := Range{Relative: &Relative{Kind: Last, Count: tt.count, Unit: tt.unit}}.resolve(today.Add(23*time.Hour+30*time.Minute), newYork)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := format(t, from, source.Date); got != tt.want {
+			t.Errorf("on %s, the last %d %ss start on %s, want %s", tt.today, tt.count, tt.unit, got, tt.want)
+		}
+		if got := format(t, from, source.Moment); !strings.HasPrefix(got, tt.want+" 23:30:00") {
+			t.Errorf("on %s, the last %d %ss start at %s, want 23:30 on %s", tt.today, tt.count, tt.unit, got, tt.want)
+		}
+	}
+}
+
 func format(t *testing.T, e *end, typ source.Type) string {
 	t.Helper()
 	if e == nil {
