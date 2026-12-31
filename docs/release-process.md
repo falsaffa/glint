@@ -75,24 +75,24 @@ git tag v0.2.0 <commit>
 git push origin v0.2.0
 ```
 
+Or on GitHub: open **Releases › Draft a new release**, type `v0.2.0` under **Choose a tag**, choose **Create new tag on publish**, set **Target** to that commit, and publish. The release workflow gives the release its name and notes, so they can be left empty.
+
 A tag is `v` and the version. It's never moved or deleted: if the wrong commit was tagged, release the next version instead.
 
-## 6. Publish it
+## 6. Watch it publish
 
-The release workflow isn't built yet. It's step 3 of [Pull requests and releases](specs/20261231092634-pull-requests-and-releases.md). Once it is, pushing the tag:
+The tag starts the release workflow, `.github/workflows/release.yml`, under **Actions › Release** on GitHub. It:
 
-- builds Glint's image for amd64 and arm64
-- publishes it as `ghcr.io/falsaffa/glint`, tagged `0.2.0`, `0.2`, and `latest`
-- makes a GitHub release named `Glint 0.2.0`, with the version's notes
+1. checks that the tag is on `main` and has `docs/releases/0.2.0.md`, and stops, publishing nothing, if it isn't or hasn't
+2. builds Glint's image for amd64 and arm64, each on its own kind of computer
+3. publishes it as `ghcr.io/falsaffa/glint`, tagged `0.2.0`, `0.2`, and `latest`, and from 1.0.0 with the first number too, such as `1`
+4. makes the GitHub release, named `Glint 0.2.0`, with the version's notes. If one was made by hand, it gets them instead.
 
-Until then, make the GitHub release by hand:
+`0.2`, `1`, and `latest` move only to a newer version. Only the owner can start it.
 
-1. On GitHub, open **Releases › Draft a new release**.
-2. Choose the tag `v0.2.0`.
-3. Name it `Glint 0.2.0`, and paste `docs/releases/0.2.0.md` as its description, without its first heading.
-4. Publish it.
+**To run it by hand,** for a tag that already exists, such as one whose run failed or came before the workflow: open **Actions › Release › Run workflow**, and give it the tag. Running it again for a version builds the image from the same code, so it's safe to repeat.
 
-Anyone who hosts Glint builds the image themselves from the tag's code, as [Host Glint yourself](../self-host/README.md) says.
+**The first time,** the package starts out private. Open it under the repository's **Packages**, then **Package settings › Change visibility**, and make it public, so anyone can pull it without signing in. That's needed only once.
 
 ## A fix for a release
 

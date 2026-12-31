@@ -98,3 +98,7 @@ fi
 echo
 echo "Read and edit it, then commit it together with the removed notes. To undo it all instead:"
 echo "  rm $file && git restore $releases"
+echo
+echo "Then, as docs/release-process.md says: run make check and make scan, and open a pull"
+echo "request. Once it's merged, tag its merge commit v$version and push the tag, which"
+echo "publishes the image and the GitHub release."

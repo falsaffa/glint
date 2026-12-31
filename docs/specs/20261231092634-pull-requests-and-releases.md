@@ -1,12 +1,12 @@
 # Pull requests and releases
 
-Status: Approved. Steps 1 to 3 are built
+Status: Approved. Steps 1 to 4 are built. Step 4 hasn't run on GitHub yet
 
 ## Goal
 
 - **Every change reaches `main` through a pull request** on GitHub, never by a commit or merge on someone's computer.
 - **GitHub runs `make check` on every pull request,** and one can't be merged until it passes.
-- **A release is one deliberate act:** pushing a version's tag, such as `v0.2.0`. That builds Glint's Docker image, publishes it to GitHub's container registry, and makes a GitHub release with the version's notes.
+- **A release is one deliberate act:** pushing a version's tag, such as `v0.2.0`, or making it on GitHub. That builds Glint's Docker image, publishes it to GitHub's container registry, and makes a GitHub release with the version's notes.
 - **Nothing else releases anything.** Pushing a branch, opening a pull request, or merging one builds and publishes nothing.
 
 ## Today
@@ -46,10 +46,11 @@ Status: Approved. Steps 1 to 3 are built
   git push origin v0.2.0
   ```
 
-- A tag of three numbers after `v` starts the release. Only the owner can push one, and nobody can move or delete one, so a version always means the same code.
+- A tag of three numbers after `v` starts the release, whether it's pushed or made on GitHub with a release. Only the owner can push one, and nobody can move or delete one, so a version always means the same code.
+- The owner can also start the release by hand for a tag that already exists, such as one made before the workflow, or whose run failed. Nobody else can start it.
 - The release stops, and publishes nothing, if the tag isn't on `main`, or `docs/releases/0.2.0.md` isn't in it.
-- **The image** is `ghcr.io/falsaffa/glint`, for both `linux/amd64` and `linux/arm64`, tagged `0.2.0`, `0.2`, and `latest`. From 1.0.0, it's also tagged with the first number, such as `1`. It's public: anyone can pull it, without signing in.
-- **The GitHub release** is named `Glint 0.2.0`, and its text is `docs/releases/0.2.0.md`. It's made only once the image is published, so it never points to an image that isn't there.
+- **The image** is `ghcr.io/falsaffa/glint`, for both `linux/amd64` and `linux/arm64`, tagged `0.2.0`, `0.2`, and `latest`. From 1.0.0, it's also tagged with the first number, such as `1`. `0.2`, `1`, and `latest` only ever move to a newer version, so releasing an older one again doesn't take them back. It's public: anyone can pull it, without signing in.
+- **The GitHub release** is named `Glint 0.2.0`, and its text is `docs/releases/0.2.0.md`, without its first heading. It's made only once the image is published, so it never points to an image that isn't there. If the owner made the release by hand, with the tag, it gets that name and text instead of a second release.
 
 ## Design
 
@@ -76,7 +77,7 @@ Status: Approved. Steps 1 to 3 are built
 | Only the website's tests | | Yes | | |
 | `e2e/` | | | Yes | Yes |
 | `compose.yaml` | Yes | | Yes | |
-| Docs, `self-host/`, and the `Dockerfile`, which no check reads | | | | |
+| Docs, `self-host/`, the `Dockerfile`, and the release workflow, which no check reads | | | | |
 | A version's notes, such as `docs/releases/0.2.0.md` | Yes | Yes | Yes | Yes |
 | Anything else, such as `proto/`, `schemas/`, the `Makefile`, or a new folder | Yes | Yes | Yes | Yes |
 
@@ -110,20 +111,25 @@ Status: Approved. Steps 1 to 3 are built
 
 ### The release workflow
 
-`.github/workflows/release.yml` runs on `push` of tags matching `v[0-9]+.[0-9]+.[0-9]+`, and on nothing else. Its jobs:
+`.github/workflows/release.yml` runs on `push` of tags matching `v[0-9]+.[0-9]+.[0-9]+`, and by hand with `workflow_dispatch`, given a tag that exists. It runs on nothing else. Its jobs:
 
 | Job | Does |
 |---|---|
-| `check` | Reads the version from the tag. Fails unless the tagged commit is on `main` and has `docs/releases/<version>.md` |
+| `check` | Reads the version from the tag. Fails unless the owner started it, and the tagged commit is on `main` and has `docs/releases/<version>.md`. Chooses the image's tags |
 | `image` | Builds the `Dockerfile` for each platform on its own kind of runner, `ubuntu-24.04` and `ubuntu-24.04-arm`, and pushes each by digest |
 | `publish` | Joins the two into one image with its tags, with `docker buildx imagetools create` |
-| `release` | `gh release create v0.2.0 --title "Glint 0.2.0" --notes-file docs/releases/0.2.0.md` |
+| `release` | `gh release create v0.2.0 --title "Glint 0.2.0" --notes-file …`, or `gh release edit` for one made by hand |
 
 - **Each platform builds on its own runner,** rather than arm64 under emulation, which is many times slower, and the BigQuery parser is already the slowest part of the build. GitHub's standard runners have 16 GB of memory, and the build needs about 5.
 - **It needs no secrets.** The workflow's own token, with `contents: write` and `packages: write`, pushes the image and makes the release.
 - **Actions are pinned to a commit,** not a tag that can move, since this workflow can publish.
 - **The image is labelled** with `org.opencontainers.image.source`, which links the package to this repository on GitHub, and with its version and commit.
 - **The workflow runs no tests.** `make check` and `make scan` pass on the release branch before its pull request is opened, as for any branch.
+- **Each platform's image is pushed by its digest alone,** and `publish` gives both their tags at once, so a tag never has only one platform. Nothing else, such as provenance or a list of what's in it, is added to the image's list.
+- **Run by hand,** it builds the tag's code, not the branch it was started from. The tag comes in as text, so it's checked against the pattern before anything uses it, and reaches scripts only through the environment.
+- **A tag moves only to a newer version.** Of the tags that would be released, on `main` and with their notes, `0.2` goes to the newest `v0.2.*`, `1` to the newest `v1.*`, and `latest` to the newest of all. The GitHub release is marked latest in the same way.
+- **The package starts out private.** The owner makes it public once, in its settings, after the first release. The workflow's token can't.
+- **A ruleset on tags** matching `v*` restricts creating them to the owner, and lets nobody update or delete one. The owner adds it, as for `main`'s.
 
 ### After the first release
 
@@ -160,6 +166,10 @@ Releases:
 - [ ] Pushing a branch, opening a pull request, or merging one runs no workflow.
 - [ ] Pushing a tag that isn't on `main`, or whose version has no notes, publishes nothing, and says why.
 - [ ] Pushing `v0.1.0` publishes `ghcr.io/falsaffa/glint` as `0.1.0`, `0.1`, and `latest`. `docker run` of it works on an amd64 and an arm64 computer, without signing in.
+- [ ] Running the release by hand for `v0.1.0`, which existed before the workflow, publishes the same as pushing it would.
+- [ ] Making the tag on GitHub, with a release, starts the workflow, and that release gets the version's name and notes.
+- [ ] Releasing an older version again doesn't move `latest`, or the tag of its first two numbers once a newer one has them.
+- [ ] Someone other than the owner can't start the release by hand.
 - [ ] The GitHub release has the version's notes, and is made after the image.
 - [ ] Someone other than the owner can't push a `v` tag, and the owner can't move or delete one.
 - [ ] Following `self-host/README.md` with the published image leads to a working Admin, without building anything.
@@ -169,7 +179,7 @@ Releases:
 1. **Pull requests,** on the branch `pull-requests-and-releases`, with an `internal` release note: this spec, the rule in `CLAUDE.md`, `.github/CODEOWNERS`, and releases made through a pull request in `docs/releases/README.md`. The owner adds the ruleset and the settings.
 2. **Checks on pull requests,** on the branch `ci`, with an `internal` release note: the check workflow, and `CLAUDE.md` saying so. The owner then makes the ruleset require it.
 3. **Faster checks,** on the branch `faster-checks`, with an `internal` release note: only the checks that are needed, at the same time.
-4. **The release workflow,** on the branch `release-workflow`, with an `added` release note: the workflow, the tag ruleset, `make release` printing what to do next, and `docs/releases/README.md`.
+4. **The release workflow,** on the branch `release-workflow`, with an `added` release note: the workflow, with a run by hand for a tag that exists, `make release` printing what to do next, and `docs/release-process.md`. The owner adds the tag ruleset.
 5. **Self-hosting from the published image,** on the branch `self-host-image`, once 0.1.0 is released.
 
 ## Decisions
@@ -181,6 +191,7 @@ Made on December 31, 2026:
 - **Only collaborators open pull requests.** Anyone can open an issue, or fork Glint.
 - **GitHub runs `make check` on every pull request,** and it has to pass.
 - **Only the checks that a branch's changes need run,** at the same time, on GitHub and locally.
+- **The release can also be run by hand,** for a tag that exists, since `v0.1.0` was made before the workflow.
 
 ## Decisions to Confirm
 
