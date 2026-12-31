@@ -9,6 +9,9 @@ dist/
 /self-host/glint.env
 /self-host/backup/
 
+# What each check in `make check` printed.
+/.check/
+
 # From `make e2e`.
 /e2e/.state/
 /e2e/report/

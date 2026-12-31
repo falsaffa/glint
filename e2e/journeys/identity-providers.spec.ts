@@ -41,7 +41,8 @@ test('an admin adds an identity provider, which the sign-in page offers until it
 
   // Turned off, it's gone from the sign-in page, and the other provider stays.
   await chooseFromMenu(row.getByRole('button', { name: 'Actions for Second SSO' }), 'Turn off');
-  await expect(row.getByText('Off', { exact: true })).toBeVisible();
+  // In the Sign-in column, since SCIM's says Off all along.
+  await expect(row.getByRole('cell').nth(1)).toHaveText('Off');
   await theirs.goto('/');
   await expect(theirs.getByRole('link', { name: 'Sign in with Acme SSO' })).toBeVisible();
   await expect(theirs.getByRole('link', { name: 'Sign in with Second SSO' })).toHaveCount(0);

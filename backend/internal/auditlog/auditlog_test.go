@@ -268,6 +268,9 @@ func TestOldEntriesAreDeleted(t *testing.T) {
 func TestCleaningWhileRecording(t *testing.T) {
 	f := newFixture(t)
 	f.exec(t, `UPDATE settings SET audit_queries = true`)
+	// Entries are old as soon as they're saved, so each Clean has some to delete.
+	f.exec(t, `CREATE FUNCTION make_old() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.created_at := now() - interval '1 year'; RETURN NEW; END $$`)
+	f.exec(t, `CREATE TRIGGER make_old BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION make_old()`)
 	var wg sync.WaitGroup
 	for range 4 {
 		wg.Go(func() {
@@ -275,18 +278,6 @@ func TestCleaningWhileRecording(t *testing.T) {
 				f.log.Start(f.ben, audit.Query{Action: glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, SQL: "SELECT 1"})
 				if err := f.log.Flush(t.Context()); err != nil {
 					t.Error(err)
-				}
-				// One row at a time: statements that each lock many rows can
-				// deadlock, with one another and with Clean.
-				rows, _ := f.pool.Query(t.Context(), `SELECT id FROM audit_events WHERE created_at > now() - interval '1 day'`)
-				ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
-				if err != nil {
-					t.Error(err)
-				}
-				for _, id := range ids {
-					if _, err := f.pool.Exec(t.Context(), `UPDATE audit_events SET created_at = now() - interval '1 year' WHERE id = $1`, id); err != nil {
-						t.Error(err)
-					}
 				}
 			}
 		})
@@ -299,7 +290,7 @@ func TestCleaningWhileRecording(t *testing.T) {
 		}
 	})
 	wg.Wait()
-	f.exec(t, `UPDATE audit_events SET created_at = now()`)
+	f.exec(t, `DROP TRIGGER make_old ON audit_events`)
 	f.log.Start(f.ben, audit.Query{Action: glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, SQL: "SELECT 1"})
 	if res, _ := f.list(t, &glintv1.ListAuditEventsRequest{}); len(res.Events) == 0 || res.Events[0].Query == nil {
 		t.Errorf("got %v", res.Events)
