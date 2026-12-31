@@ -10,6 +10,7 @@ Read before starting work:
   - Name new specs by the time they were made, in UTC, never with the next serial number: `20261223153000-saved-views.md`, made with `make spec`. Several branches can then add specs at once without clashing. `001` to `013` keep their names, and `make lint` enforces the rest.
   - Refer to a spec by its title, linked to its file. Don't put a number in its heading.
 - `docs/releases/`: what's different in each version, and the pending notes for the next. See its README before writing one
+- `docs/help-center/`: how people set up and use Glint's features, one topic per page, listed in its README. Installing Glint is in `self-host/README.md`
 - `docs/design-system/`: how Glint looks, one idea per file, tried at `/playground/design`. Read it before changing the UI
 
 ## Commands
