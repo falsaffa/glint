@@ -12,13 +12,15 @@ AI is dramatically changing the relationship between users and their data. We ar
 
 However, we understand that this raises its own set of challenges. For example, a decentralized AI platform to query data will yield different results for different people. This introduces a new problem; no conformity in data interrogation. With the use of Context and Documents, Glint is trying to become the central repository for business definitions and understanding that can guide AI to be more accurate.
 
-## Open Source and Free
+## Source-Available and Free
 
 Glint will always be a free tool. All features will always be free.
 
+Anyone may read, run, change, and share Glint's code at no cost. Its license, Apache 2.0 with the Commons Clause and a condition against training AI on it, keeps anyone from selling Glint or making AI training data from it. That makes Glint source-available rather than open source, as the Open Source Initiative defines it.
+
 Firstly, a tool that handles your data should be under scrutiny. Sensitive information flows through it, so it's important to know what is happening to your data as it goes through Glint.
 
-Secondly, I admire, respect, and have used open source tools for recreational and professional needs. I want to contribute back to that community by offering what I can to folks with the same challenges I am facing. I'm not certain Glint will become the de facto tool for data visualization or BI. However, I think it can be a powerful tool for small businesses and ventures looking to keep up in the age of information without being priced to oblivion.
+Secondly, I admire, respect, and have used open source and source-available tools for recreational and professional needs. I want to contribute back to that community by offering what I can to folks with the same challenges I am facing. I'm not certain Glint will become the de facto tool for data visualization or BI. However, I think it can be a powerful tool for small businesses and ventures looking to keep up in the age of information without being priced to oblivion.
 
 ## Learning How To Best Have Data Serve Us
 

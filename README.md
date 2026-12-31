@@ -85,3 +85,7 @@ For a Glint that is deployed:
 2. Claude, ChatGPT, and VS Code then need only the address, without a client ID, since they identify themselves with a metadata document. To let other such apps ask for access, set `GLINT_MCP_APPS` to the addresses of their documents, separated by commas. It starts as `https://claude.ai/oauth/*, https://chatgpt.com/oauth/*, https://vscode.dev/oauth/*`.
 
 See [CLAUDE.md](CLAUDE.md) for the other commands and [docs/](docs/) for what we're building.
+
+## License
+
+Glint is source-available under the [Apache NON-AI License, Version 2.0](LICENSE), with the [Commons Clause](https://commonsclause.com/). You may use, change, and share it at no cost. You may not sell it, or a service whose value comes mainly from it, such as hosting it for a fee. You also may not use it to make a dataset for training AI, without written permission. Running Glint and connecting AI apps to it, as this README describes, is allowed.
