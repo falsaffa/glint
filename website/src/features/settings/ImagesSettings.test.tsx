@@ -70,6 +70,15 @@ test('without a bucket, it says what to set', async () => {
   expect(screen.queryByRole('radio')).toBeNull();
 });
 
+test('when Glint’s environment decides, there’s nothing to choose', async () => {
+  api.getImageSettings.mockResolvedValue({ settings: settings({ throughGlintAlways: true }) });
+  show();
+  expect(await screen.findByText('3 images take 2.5 MB in the bucket.')).toBeTruthy();
+  expect(screen.getByText(/always travel through Glint here, since GLINT_IMAGES_THROUGH_GLINT is set/)).toBeTruthy();
+  expect(screen.queryByRole('radio')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
+});
+
 test('images go directly only once the bucket is found to take them from this page', async () => {
   const fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
   vi.stubGlobal('fetch', fetch);

@@ -33,9 +33,29 @@ func Open(ctx context.Context, url, password string) (*pgxpool.Pool, error) {
 	return pool, nil
 }
 
+// oldestVersion is the oldest Postgres that the Glint database runs on, the
+// first with NULLS NOT DISTINCT. A customer's database can be older.
+const oldestVersion = 15
+
+// checkVersion refuses a Postgres that's too old, before a migration fails
+// partway on it.
+func checkVersion(ctx context.Context, pool *pgxpool.Pool) error {
+	var number int
+	if err := pool.QueryRow(ctx, "SELECT current_setting('server_version_num')::int").Scan(&number); err != nil {
+		return fmt.Errorf("read the database's version: %w", err)
+	}
+	if version := number / 10000; version < oldestVersion {
+		return fmt.Errorf("the Glint database is on Postgres %d, and Glint needs Postgres %d or newer. Nothing in it was changed", version, oldestVersion)
+	}
+	return nil
+}
+
 // Migrate applies pending migrations and returns how many ran. It holds a
 // Postgres advisory lock, so instances starting together don't collide.
 func Migrate(ctx context.Context, pool *pgxpool.Pool, migrations fs.FS) (int, error) {
+	if err := checkVersion(ctx, pool); err != nil {
+		return 0, err
+	}
 	locker, err := lock.NewPostgresSessionLocker()
 	if err != nil {
 		return 0, fmt.Errorf("create migration lock: %w", err)

@@ -1,10 +1,12 @@
+import { spawn } from 'node:child_process';
+
 import type { APIRequestContext, Page } from '@playwright/test';
 
 import { connectAIApp } from '../support/aiApp.ts';
 import { call } from '../support/api.ts';
 import { dragFilesOver, dropFiles, gif, heic, loaded, pasteFiles, png, svg, type TestFile } from '../support/images.ts';
 import { chooseFromMenu } from '../support/menu.ts';
-import { glintURL, imageBucket, viewer } from '../support/settings.ts';
+import { glintBinary, glintEnvironment, glintURL, imageBucket, otherGlintPorts, viewer } from '../support/settings.ts';
 import { expect, madeUpWord, test, type Data } from '../support/test.ts';
 
 // How images travel is one setting for the whole of Glint, so these run one at a time, in a project of their own.
@@ -465,5 +467,55 @@ test('an entry’s copy of a document has images of its own, for whoever can rea
   await viewerPage.getByRole('link', { name: 'Pictures' }).click();
   for (const name of ['Our shop', 'sign']) {
     await expect.poll(() => loaded(viewerPage.getByRole('img', { name }))).toBe(true);
+  }
+});
+
+test('a Glint whose environment sends images through it offers no choice, and never shows browsers the bucket', async ({
+  page,
+  data,
+  request,
+  problems,
+}) => {
+  // What was chosen before gives way to the environment, as when a Glint moves to a bucket of its own.
+  await travel(request, 'directly');
+  const url = `http://localhost:${otherGlintPorts.client}`;
+  // The same Glint, database and all, started again beside the first with one more setting.
+  const glint = spawn(glintBinary, {
+    stdio: 'ignore',
+    env: {
+      ...glintEnvironment(),
+      GLINT_BASE_URL: url,
+      GLINT_MCP_URL: url,
+      GLINT_CLIENT_PORT: String(otherGlintPorts.client),
+      GLINT_RPC_PORT: String(otherGlintPorts.rpc),
+      GLINT_MCP_PORT: String(otherGlintPorts.mcp),
+      GLINT_IMAGES_THROUGH_GLINT: 'true',
+    },
+  });
+  try {
+    await expect.poll(() => request.get(`${url}/healthz`).then((r) => r.ok(), () => false)).toBe(true);
+
+    await page.goto(`${url}/settings/content`);
+    await expect(page.getByText('Images always travel through Glint here')).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Directly from the bucket' })).toHaveCount(0);
+    const refused = await request.post(`${url}/glint.v1.SettingsService/UpdateImageSettings`, { data: { throughGlint: false } });
+    expect(refused.ok()).toBe(false);
+    expect(await refused.text()).toContain('GLINT_IMAGES_THROUGH_GLINT');
+
+    const document = await makeDocument(request, data, 'Always through Glint', [{ text: { markdown: 'Start' } }]);
+    const response = await page.goto(`${url}/documents/${document.id}`);
+    expect(response!.headers()['content-security-policy']).not.toContain(imageBucket.endpoint);
+    await edit(page);
+    await page.getByText('Start', { exact: true }).click();
+    await pick(page, png('always.png', 90, 60));
+    await expect.poll(() => loaded(page.getByRole('img', { name: 'always' }))).toBe(true);
+    await save(page);
+    await page.reload();
+    await expect.poll(() => loaded(page.getByRole('img', { name: 'always' }))).toBe(true);
+    // Everything went to this Glint, and nothing to the bucket.
+    problems.expect(new RegExp(`request to another address: ${url}/`));
+  } finally {
+    glint.kill('SIGTERM');
+    await travel(request, 'through Glint');
   }
 });

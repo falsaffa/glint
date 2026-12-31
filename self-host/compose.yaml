@@ -1,0 +1,61 @@
+# Runs Glint with a Postgres and an image bucket of its own. See README.md,
+# which also says how to run Glint alone, with yours.
+name: glint-self-hosted
+
+services:
+  glint:
+    image: glint
+    build: ..
+    restart: unless-stopped
+    # Only this computer can open it. To let others in, put a proxy with HTTPS
+    # in front of it.
+    ports: ["127.0.0.1:1228:1228"]
+    # Any of Glint's settings can go in .env, beside its secrets.
+    env_file: .env
+    environment:
+      GLINT_ENCRYPTION_KEY: ${GLINT_ENCRYPTION_KEY:?run make-secrets.sh first}
+      GLINT_DATABASE_URL: postgres://glint@postgres:5432/glint?sslmode=disable
+      GLINT_DATABASE_PASSWORD: ${GLINT_DATABASE_PASSWORD:?run make-secrets.sh first}
+      GLINT_IMAGE_BUCKET_ENDPOINT: http://images:8333
+      GLINT_IMAGE_BUCKET: glint
+      GLINT_IMAGE_BUCKET_REGION: us-east-1
+      GLINT_IMAGE_BUCKET_KEY_ID: glint
+      GLINT_IMAGE_BUCKET_SECRET: ${GLINT_IMAGE_BUCKET_SECRET:?run make-secrets.sh first}
+      # Browsers can't reach the bucket, so its images go through Glint.
+      GLINT_IMAGES_THROUGH_GLINT: "true"
+    depends_on:
+      postgres: { condition: service_healthy }
+      images: { condition: service_healthy }
+
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: glint
+      POSTGRES_PASSWORD: ${GLINT_DATABASE_PASSWORD:?run make-secrets.sh first}
+    volumes: ["postgres:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "glint"]
+      interval: 2s
+      retries: 60
+
+  # SeaweedFS, which keeps the images in documents. It's reached by name, since
+  # its address changes when its container is replaced.
+  images:
+    image: chrislusf/seaweedfs:4.59
+    restart: unless-stopped
+    command: ["mini", "-dir=/data", "-bucket=glint", "-ip=images", "-ip.bind=0.0.0.0", "-admin.ui=false", "-webdav=false"]
+    environment:
+      AWS_ACCESS_KEY_ID: glint
+      AWS_SECRET_ACCESS_KEY: ${GLINT_IMAGE_BUCKET_SECRET:?run make-secrets.sh first}
+    volumes: ["images:/data"]
+    healthcheck:
+      # The first says it's running, and the second that it can store a file,
+      # which takes a few seconds longer.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz", "http://127.0.0.1:9333/dir/assign?collection=glint"]
+      interval: 2s
+      retries: 60
+
+volumes:
+  postgres:
+  images:

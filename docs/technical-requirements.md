@@ -3,7 +3,7 @@
 ## Complete Stack
 
 - Single-tenant: each customer runs their own Glint instance with its own Glint database.
-- Should be able to merge into a single container via Docker. With ports for (1) client: 1228, (2) ConnectRPC: 1229, (3) MCP: 1230. The client port also serves the other two, so it's the only one the image exposes, and the only one a deployed Glint needs.
+- Should be able to merge into a single container via Docker. With ports for (1) client: 1228, (2) ConnectRPC: 1229, (3) MCP: 1230. The client port also serves the other two, so it's the only one the image exposes, and the only one a deployed Glint needs. People host it with only Docker, with a Postgres and image bucket that come with it or their own. See [self-host](../self-host/README.md).
 - API definitions live in `proto/`, and generate both the Go and TypeScript code.
 - Local development needs Go, Node, and Docker, and no secrets from anyone. The local encryption key is made on the first run and kept on the computer, outside the repo. Secrets are never committed. See [Run without 1Password](specs/20261228080621-run-without-1password.md).
 - Auth:

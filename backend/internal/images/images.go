@@ -58,10 +58,19 @@ type Images struct {
 	// ThroughGlint says whether an Admin chose to have images travel through
 	// Glint rather than straight between browsers and the bucket.
 	ThroughGlint func(context.Context) (bool, error)
+	// AlwaysThroughGlint says that Glint's environment decided, so no Admin can.
+	AlwaysThroughGlint bool
 }
 
 func New(pool *pgxpool.Pool, bucket *Bucket, throughGlint func(context.Context) (bool, error)) *Images {
 	return &Images{Bucket: bucket, pool: pool, ThroughGlint: throughGlint}
+}
+
+// SendAlwaysThroughGlint has every image travel through Glint, whatever an
+// Admin chose before, since browsers can't reach the bucket.
+func (i *Images) SendAlwaysThroughGlint() {
+	i.AlwaysThroughGlint = true
+	i.ThroughGlint = func(context.Context) (bool, error) { return true, nil }
 }
 
 // Available says whether documents can have images.

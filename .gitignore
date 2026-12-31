@@ -6,6 +6,8 @@ dist/
 # May hold secrets. dev.env never does, and is committed.
 .env
 .env.*
+/self-host/glint.env
+/self-host/backup/
 
 # From `make e2e`.
 /e2e/.state/

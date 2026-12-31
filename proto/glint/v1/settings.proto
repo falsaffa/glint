@@ -205,6 +205,9 @@ message ImageSettings {
   string bucket_origin = 5;
   // Glint's own address, which that rule allows.
   string glint_origin = 6;
+  // Whether images always go through Glint, since its environment says so.
+  // There's then nothing to choose.
+  bool through_glint_always = 7;
 }
 
 message GetImageSettingsRequest {}

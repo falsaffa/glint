@@ -72,6 +72,7 @@ func TestLoadRejectsIncompleteSettings(t *testing.T) {
 		"MCP URL with a path":            with("GLINT_MCP_URL", "https://glint.example/mcp"),
 		"an app over HTTP":               with("GLINT_MCP_APPS", "http://ai.example/client.json"),
 		"a proxy's name":                 with("GLINT_TRUSTED_PROXIES", "10.0.0.1, proxy.example"),
+		"images some other way":          with("GLINT_IMAGES_THROUGH_GLINT", "yes"),
 		"an app's wildcard":              with("GLINT_MCP_APPS", "https://*.example/client.json"),
 	}
 	for name, values := range tests {
@@ -134,5 +135,13 @@ func TestTrustedProxies(t *testing.T) {
 	}
 	if got, want := fmt.Sprint(cfg.TrustedProxies), "[10.1.2.3/32 192.168.0.0/16 ::1/128]"; got != want {
 		t.Errorf("got %s, want %s", got, want)
+	}
+}
+
+func TestImagesThroughGlint(t *testing.T) {
+	for value, want := range map[string]bool{"": false, "false": false, "true": true} {
+		if cfg, err := Load(env(with("GLINT_IMAGES_THROUGH_GLINT", value))); err != nil || cfg.ImagesThroughGlint != want {
+			t.Errorf("%q: got %v, %v", value, cfg.ImagesThroughGlint, err)
+		}
 	}
 }
