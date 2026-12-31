@@ -33,7 +33,7 @@ Read before starting work:
 | `make migration name=add_widgets` | Add a migration named by the current time |
 | `make spec name=saved-views` | Add a spec named by the current time |
 | `make release-note name=saved-views` | Add a pending release note named by the current time |
-| `make release version=0.1.0` | Combine the pending release notes into `docs/releases/0.1.0.md`. Only when asked |
+| `make release version=0.1.0` | Combine the pending release notes into `docs/releases/0.1.0.md`. Only when asked, following `docs/release-process.md` |
 | `make image` | Build the Docker image |
 
 ## Layout
